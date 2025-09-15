@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI File Compressor</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(to right, #667eea, #764ba2);
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      background-color: rgba(255, 255, 255, 0.1);
+      padding: 2rem;
+      border-radius: 15px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      width: 90%;
+      max-width: 500px;
+      text-align: center;
+    }
+
+    h2 {
+      margin-bottom: 1.5rem;
+    }
+
+    form label {
+      display: block;
+      margin-bottom: 1rem;
+      text-align: left;
+      color: #fff;
+      font-weight: 500;
+    }
+
+    input[type="file"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 0.75rem;
+      margin-top: 0.25rem;
+      border: none;
+      border-radius: 8px;
+      outline: none;
+      font-size: 1rem;
+    }
+
+    /* Adjust width for number input + select together */
+    .size-wrapper {
+      display: flex;
+      gap: 8px;
+      margin-top: 0.25rem;
+    }
+
+    .size-wrapper input[type="number"] {
+      flex: 1 1 70%;
+      border-radius: 8px 0 0 8px;
+    }
+
+    .size-wrapper select {
+      flex: 1 1 30%;
+      border-radius: 0 8px 8px 0;
+      cursor: pointer;
+    }
+
+    button {
+      width: 100%;
+      padding: 0.75rem;
+      margin-top: 1rem;
+      font-size: 1rem;
+      background-color: #38bdf8;
+      color: #000;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+
+    button:hover {
+      background-color: #0ea5e9;
+    }
+
+    #result {
+      margin-top: 1.5rem;
+      font-size: 1rem;
+    }
+
+    a {
+      color: #fff;
+      text-decoration: underline;
+      font-weight: bold;
+    }
+
+    #recommendation {
+      display: block;
+      margin-top: 6px;
+      font-size: 0.9rem;
+      font-weight: bold;
+      color: #ffd700;
+    }
+
+    @media screen and (max-width: 600px) {
+      h2 {
+        font-size: 1.5rem;
+      }
+
+      input,
+      select,
+      button {
+        font-size: 0.9rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h2>🎯 Image and Video Custom File Size Compressor</h2>
+    <form id="uploadForm">
+      <label>
+        Choose File:
+        <input type="file" id="fileInput" required />
+      </label>
+      <label>
+        Target Size:
+        <div class="size-wrapper">
+          <input type="number" id="targetSize" required min="1" placeholder="Enter size" />
+          <select id="sizeUnit" required>
+            <option value="KB">KB</option>
+            <option value="MB">MB</option>
+          </select>
+        </div>
+        <small id="recommendation"></small>
+      </label>
+      <button type="submit">🚀 Compress</button>
+    </form>
+    <div id="result"></div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const targetSizeInput = document.getElementById("targetSize");
+    const sizeUnitSelect = document.getElementById("sizeUnit");
+    const recommendation = document.getElementById("recommendation");
+
+    // Update input rules dynamically when file changes
+    fileInput.addEventListener("change", () => {
+      if (!fileInput.files.length) return;
+
+      const file = fileInput.files[0];
+      const type = file.type;
+
+      if (type.startsWith("video/")) {
+        // Video rules
+        targetSizeInput.placeholder = "Recommended: 10 MB or higher";
+        targetSizeInput.min = 10;
+        targetSizeInput.max = "";
+        targetSizeInput.value = "";
+        sizeUnitSelect.value = "MB"; // default unit MB
+        sizeUnitSelect.disabled = false;
+        recommendation.innerText = "🎬 Recommended: At least 10MB for videos";
+      } else if (type.startsWith("image/")) {
+        // Image rules
+        targetSizeInput.placeholder = "Recommended: 3 KB";
+        targetSizeInput.min = 1;
+        targetSizeInput.max = 3;
+        targetSizeInput.value = "";
+        sizeUnitSelect.value = "KB"; // unit KB for images
+        sizeUnitSelect.disabled = true; // lock to KB
+        recommendation.innerText = "📸 Recommended: Max 3KB for images";
+      } else {
+        // Other files reset
+        targetSizeInput.placeholder = "Enter size";
+        targetSizeInput.min = 1;
+        targetSizeInput.max = "";
+        sizeUnitSelect.disabled = false;
+        recommendation.innerText = "⚠️ Unsupported file type!";
+      }
+    });
+
+    document.getElementById("uploadForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+
+      const file = fileInput.files[0];
+      if (!file) {
+        alert("Please select a file to compress.");
+        return;
+      }
+
+      const targetSize = parseInt(targetSizeInput.value);
+      const unit = sizeUnitSelect.value;
+
+      if (file.type.startsWith("video/") && targetSize < 10 && unit === "MB") {
+        alert("Videos must be at least 10 MB target size.");
+        return;
+      }
+
+      if (file.type.startsWith("image/") && targetSize > 3 && unit === "KB") {
+        alert("Images must not exceed 3 KB target size.");
+        return;
+      }
+
+      // Convert size to KB for backend
+      let targetSizeKB = targetSize;
+      if (unit === "MB") {
+        targetSizeKB = targetSizeKB * 1024;
+      }
+
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("target_size_kb", targetSizeKB);
+
+      const resultDiv = document.getElementById("result");
+      resultDiv.innerHTML = "⏳ Compressing, please wait...";
+
+      try {
+        const res = await fetch("http://localhost:5000/compress", {
+          method: "POST",
+          body: formData,
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(errText || "Compression failed.");
+        }
+
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const downloadLink = document.createElement("a");
+        downloadLink.href = url;
+        downloadLink.download = `compressed_${file.name}`;
+        downloadLink.innerText = "⬇️ Download Compressed File";
+        resultDiv.innerHTML = "";
+        resultDiv.appendChild(downloadLink);
+      } catch (err) {
+        resultDiv.innerHTML = `<p style="color: #f87171;">❌ Error: ${err.message}</p>`;
+      }
+    });
+  </script>
+
+</body>
+
+</html>
